@@ -1,0 +1,33 @@
+#!/bin/sh
+
+cache="$HOME/.cache/dmenu_gui_list"
+
+# If cache doesn't exist or desktop files changed, rebuild it
+if [ ! -f "$cache" ] || \
+   [ "$(find /usr/share/applications ~/.local/share/applications -newer "$cache" 2>/dev/null)" ]; then
+
+    appdirs="/usr/share/applications ~/.local/share/applications"
+    apps=$(for dir in $appdirs; do
+        find "$dir" -name "*.desktop" 2>/dev/null
+    done)
+
+    gui_apps=$(while read -r file; do
+        if grep -qi "^Terminal=true" "$file"; then
+            continue
+        fi
+        name=$(grep -m1 "^Name=" "$file" | sed 's/^Name=//')
+        [ -z "$name" ] && continue
+        echo "$name"
+    done <<< "$apps")
+
+    printf "%s\n" "$gui_apps" | sort -u > "$cache"
+fi
+
+choice=$(cat "$cache" | dmenu -i)
+
+[ -z "$choice" ] && exit
+
+desktop=$(grep -Rl "^Name=$choice" /usr/share/applications ~/.local/share/applications 2>/dev/null | head -n1)
+
+gtk-launch "$(basename "${desktop%.desktop}")"
+
